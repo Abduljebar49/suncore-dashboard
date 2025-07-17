@@ -1,11 +1,30 @@
-"use server";
+import { NextResponse } from 'next/server';
+import { auth0 } from '../lib/auth0';
 
-import { cookies } from "next/headers";
+export const GET = async function shows() {
+  try {
+    const session = await auth0.getSession();
 
-export const createAuthCookie = async () => {
-  cookies().set("userAuth", "myToken", { secure: true });
-};
+    if (!session) {
+      return NextResponse.json(
+        { error: 'Not authenticated' },
+        { status: 401 }
+      );
+    }
 
-export const deleteAuthCookie = async () => {
-  cookies().delete("userAuth");
+    const res = new NextResponse();
+    const { token: accessToken } = await auth0.getAccessToken();
+    const apiPort = process.env.API_PORT || 3001;
+    const response = await fetch(`http://${process.env.APP_BASE_URL}:${apiPort}/api/shows`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`
+      }
+    });
+    const shows = await response.json();
+
+    return NextResponse.json(shows, res);
+  } catch (err) {
+    const error = err as Error & { status?: number };
+    return NextResponse.json({ error: error.message }, { status: error.status || 500 });
+  }
 };
